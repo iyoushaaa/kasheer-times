@@ -3,73 +3,77 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Kasheer Times 3D</title>
-<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<title>Kasheer Times 3D — Live Srinagar</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-  body, html { width: 100%; height: 100%; overflow: hidden; background: linear-gradient(#4fa3e3, #c8e6fa); font-family: sans-serif; touch-action: none; }
-  #map { width: 100vw; height: 100vh; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: sans-serif; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
 
   #hud {
     position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
-    background: rgba(0, 0, 0, 0.78); color: #fff; padding: 10px 14px;
-    border-radius: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;
+    background: rgba(10, 12, 16, 0.8); color: #fff; padding: 9px 13px;
+    border-radius: 10px; font-size: 12px; display: flex; justify-content: space-between; align-items: center;
     pointer-events: none;
   }
 
   #actions {
-    position: fixed; top: 62px; right: 10px; z-index: 20;
+    position: fixed; top: 58px; right: 10px; z-index: 20;
     display: flex; flex-direction: column; gap: 7px; align-items: flex-end;
   }
   .btn {
-    background: rgba(0, 0, 0, 0.84); color: #fff; border: 1px solid rgba(255,255,255,0.35);
-    padding: 9px 13px; border-radius: 9px; font-size: 12px; font-weight: bold;
+    background: rgba(12, 14, 18, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: bold;
   }
-  .btn-blue { background: #007bff; border-color: #007bff; }
+  .btn:active { transform: scale(0.95); }
   .btn-green { border-color: #2ecc71; color: #2ecc71; }
   .btn-red { border-color: #ff4d4d; color: #ff4d4d; }
+  .btn-blue { background: #007bff; border-color: #007bff; }
 
+  /* House Customizer */
   #customizer {
-    display: none; position: fixed; bottom: 16px; right: 10px; z-index: 30;
+    display: none; position: fixed; bottom: 16px; right: 12px; z-index: 30;
     background: rgba(15, 15, 18, 0.94); color: #fff; padding: 14px;
-    border-radius: 12px; border: 1px solid #444; width: 225px; font-size: 12px;
+    border-radius: 12px; border: 1px solid #444; width: 230px; font-size: 12px;
   }
   #customizer h3 { margin-bottom: 10px; font-size: 14px; display: flex; justify-content: space-between; }
   .row { margin-bottom: 10px; }
   .row label { display: block; color: #bbb; margin-bottom: 5px; }
   .opts { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip {
-    padding: 6px 10px; border-radius: 6px; border: 1px solid #555;
-    background: #222; color: #fff; font-size: 12px;
-  }
+  .chip { padding: 6px 10px; border-radius: 6px; border: 1px solid #555; background: #222; color: #fff; font-size: 12px; }
   .chip.active { border-color: #2ecc71; background: #1c3a29; }
   .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; }
 
+  /* D-Pad + Sprint */
   #controls {
-    position: fixed; bottom: 20px; left: 14px; z-index: 20;
-    display: grid; grid-template-columns: 52px 52px 52px; grid-template-rows: 52px 52px 52px; gap: 6px;
+    position: fixed; bottom: 20px; left: 16px; z-index: 20;
+    display: grid; grid-template-columns: 50px 50px 50px; grid-template-rows: 50px 50px 50px; gap: 6px;
   }
   .pad {
-    background: rgba(0, 0, 0, 0.6); color: #fff; border: 1px solid rgba(255,255,255,0.4);
+    background: rgba(0, 0, 0, 0.58); color: #fff; border: 1px solid rgba(255,255,255,0.4);
     border-radius: 12px; font-size: 20px; display: flex; align-items: center; justify-content: center;
   }
   .pad:active { background: rgba(255,255,255,0.35); }
+  #sprintBtn {
+    position: fixed; bottom: 32px; right: 18px; z-index: 20;
+    width: 58px; height: 58px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.65); color: #fff; border: 2px solid rgba(255,255,255,0.5);
+    font-size: 12px; font-weight: bold; display: flex; align-items: center; justify-content: center;
+  }
+  #sprintBtn.active { background: #ff9500; border-color: #fff; color: #000; }
 </style>
 </head>
 <body>
 
 <div id="hud">
   <div><b>KASHEER TIMES 3D</b></div>
-  <div id="status">Loading Srinagar...</div>
+  <div id="status">Loading Srinagar streets...</div>
 </div>
 
-<div id="map"></div>
-
 <div id="actions">
-  <button class="btn btn-blue" id="buildBtn">🏠 Build My House Here</button>
-  <button class="btn" id="customBtn" style="display:none;">🎨 Customize House</button>
-  <button class="btn btn-green" id="gateBtn" style="display:none;">🟢 Gate: OPEN</button>
-  <button class="btn" id="gpsBtn">📍 My Colony (GPS)</button>
+  <button class="btn btn-blue" id="gpsBtn">📍 Load My Colony</button>
+  <button class="btn" id="placeHouseBtn">🏠 Place My House Here</button>
+  <button class="btn" id="openCustomBtn">🎨 Customize House</button>
+  <button class="btn btn-green" id="gateBtn">🟢 Gate: OPEN</button>
 </div>
 
 <div id="customizer">
@@ -100,7 +104,6 @@
       <div class="swatch" data-roof="#8d99a6" style="background:#8d99a6;"></div>
     </div>
   </div>
-  <button class="btn btn-red" id="moveHouseBtn" style="width:100%; margin-top:4px;">Move House Here</button>
 </div>
 
 <div id="controls">
@@ -108,258 +111,349 @@
   <div class="pad" data-dir="left">◀</div><div></div><div class="pad" data-dir="right">▶</div>
   <div></div><div class="pad" data-dir="down">▼</div><div></div>
 </div>
+<button id="sprintBtn">🏃 RUN</button>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>
 const statusEl = document.getElementById('status');
+window.onerror = (msg, src, line) => { statusEl.innerText = 'ERR L' + line + ': ' + msg; };
 
-// 1. LIVE 3D SRINAGAR MAP (OpenStreetMap via OpenFreeMap, 100% Free)
-const srinagarBounds = [[74.70, 33.98], [74.92, 34.18]];
-let avatar = { lng: 74.8125, lat: 34.1225 }; // Default: Lal Bazar / Srinagar
-let echo = null;
+// 1. SCENE, SKY & LIGHTING
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x9bd3f0, 75, 260);
 
-const map = new maplibregl.Map({
-  container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: [avatar.lng, avatar.lat],
-  zoom: 19.2,
-  pitch: 72,
-  maxPitch: 85,
-  bearing: 0,
-  maxBounds: srinagarBounds,
-  antialias: true
-});
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
 
-// Helper: Meters to Lng/Lat polygon for 3D shapes
-const M_LAT = 1 / 111320;
-const M_LNG = 1 / (111320 * Math.cos(34.08 * Math.PI / 180));
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x3b5c36, 0.9));
+const sun = new THREE.DirectionalLight(0xfff5e0, 0.85);
+sun.position.set(60, 100, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
+sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+scene.add(sun);
 
-function makeBox(cLng, cLat, ox, oy, w, d, rotRad, base, height, color) {
-  const hw = w / 2, hd = d / 2;
-  const cos = Math.cos(rotRad), sin = Math.sin(rotRad);
-  const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([px, py]) => {
-    const rx = px * cos - py * sin + ox;
-    const ry = px * sin + py * cos + oy;
-    return [cLng + rx * M_LNG, cLat + ry * M_LAT];
-  });
-  return {
-    type: 'Feature',
-    properties: { base, height, color },
-    geometry: { type: 'Polygon', coordinates: [pts] }
-  };
+// Base Ground + Zabarwan Mountain Ring
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(700, 700),
+  new THREE.MeshLambertMaterial({ color: 0x527a44 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+for (let i = 0; i < 24; i++) {
+  const angle = (i / 24) * Math.PI * 2;
+  const dist = 240 + (i % 3) * 20;
+  const h = 45 + (i % 4) * 16;
+  const r = 38 + (i % 3) * 10;
+  const mGroup = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), new THREE.MeshLambertMaterial({ color: 0x4e6373 }));
+  base.position.y = h / 2; mGroup.add(base);
+  const snow = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.42, 6), new THREE.MeshLambertMaterial({ color: 0xf4f8fc }));
+  snow.position.y = h * 0.79; mGroup.add(snow);
+  mGroup.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+  scene.add(mGroup);
 }
 
-function makeCharacterFeatures(lng, lat, shirtColor, pantsColor, rotRad) {
-  return [
-    makeBox(lng, lat, 0, 0, 0.55, 0.35, rotRad, 0, 0.85, pantsColor),      // Legs
-    makeBox(lng, lat, 0, 0, 0.72, 0.42, rotRad, 0.85, 1.6, shirtColor),    // Torso
-    makeBox(lng, lat, 0, 0, 0.45, 0.45, rotRad, 1.6, 2.05, '#e0ac69')      // Head
+// 2. LIVE 3D OPENSTREETMAP COLONY LOADER (ROADS + REAL BUILDINGS)
+const osmGroup = new THREE.Group();
+scene.add(osmGroup);
+
+// Default center: Lal Bazar / Wontabowan, Srinagar
+let originLat = 34.1305;
+let originLng = 74.8125;
+
+function latLngToWorld(lat, lng) {
+  const x = (lng - originLng) * 111320 * Math.cos(originLat * Math.PI / 180);
+  const z = -(lat - originLat) * 111320;
+  return { x, z };
+}
+
+async function loadColonyOSM(lat, lng) {
+  originLat = lat;
+  originLng = lng;
+  statusEl.innerText = 'Loading real 3D streets...';
+
+  while (osmGroup.children.length) osmGroup.remove(osmGroup.children[0]);
+
+  const query = `[out:json][timeout:18];(way["highway"](around:220,${lat},${lng});way["building"](around:200,${lat},${lng}););out body;>;out skel qt;`;
+  const urls = [
+    'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query),
+    'https://overpass.kumi.systems/api/interpreter?data=' + encodeURIComponent(query)
   ];
-}
 
-function distanceMeters(a, b) {
-  const dx = (a.lng - b.lng) / M_LNG;
-  const dy = (a.lat - b.lat) / M_LAT;
-  return Math.hypot(dx, dy);
-}
-
-// 2. CUSTOMIZABLE 3D KASHMIRI HOUSE DATA
-let myHouse = null;
-try {
-  const saved = localStorage.getItem('kasheer_3d_osm_house');
-  if (saved) myHouse = JSON.parse(saved);
-} catch (e) {}
-
-function saveHouse() {
-  try { localStorage.setItem('kasheer_3d_osm_house', JSON.stringify(myHouse)); } catch (e) {}
-}
-
-function getHouseFeatures() {
-  if (!myHouse) return [];
-  const { lng, lat, floors, wall, roof, gateOpen } = myHouse;
-  const f = [];
-  const fH = floors * 3.2;
-
-  // Compound Walls (12m x 12m yard with 3.2m front gate opening)
-  f.push(makeBox(lng, lat, 0, 6, 12, 0.35, 0, 0, 1.8, '#8d8982'));       // Back
-  f.push(makeBox(lng, lat, -6, 0, 0.35, 12, 0, 0, 1.8, '#8d8982'));      // Left
-  f.push(makeBox(lng, lat, 6, 0, 0.35, 12, 0, 0, 1.8, '#8d8982'));       // Right
-  f.push(makeBox(lng, lat, -3.8, -6, 4.4, 0.35, 0, 0, 1.8, '#8d8982'));  // Front-left
-  f.push(makeBox(lng, lat, 3.8, -6, 4.4, 0.35, 0, 0, 1.8, '#8d8982'));   // Front-right
-
-  // Swinging 3D Gate
-  if (gateOpen) {
-    f.push(makeBox(lng, lat, -1.6, -4.4, 0.25, 3.2, 0, 0, 1.7, '#263238'));
-  } else {
-    f.push(makeBox(lng, lat, 0, -6, 3.2, 0.25, 0, 0, 1.7, '#263238'));
+  let data = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) { data = await res.json(); break; }
+    } catch (e) {}
   }
 
-  // House Walls
-  f.push(makeBox(lng, lat, 0, 1.2, 7.6, 6.2, 0, 0, fH, wall));
-
-  // Sloped Kashmiri Tin Roof (3-tier pyramid)
-  f.push(makeBox(lng, lat, 0, 1.2, 8.4, 7.0, 0, fH, fH + 0.9, roof));
-  f.push(makeBox(lng, lat, 0, 1.2, 6.0, 4.8, 0, fH + 0.9, fH + 1.8, roof));
-  f.push(makeBox(lng, lat, 0, 1.2, 3.2, 2.4, 0, fH + 1.8, fH + 2.6, roof));
-  return f;
-}
-
-let mapReady = false;
-
-function update3DObjects() {
-  if (!mapReady) return;
-  const bearingRad = -map.getBearing() * Math.PI / 180;
-  let entities = makeCharacterFeatures(avatar.lng, avatar.lat, '#007bff', '#1c2833', bearingRad);
-
-  if (echo) {
-    const dist = Math.round(distanceMeters(avatar, echo));
-    if (dist < 15) {
-      statusEl.innerText = `Echo hidden (${dist}m)`;
-    } else {
-      statusEl.innerText = `Echo: ${dist}m away`;
-      entities = entities.concat(makeCharacterFeatures(echo.lng, echo.lat, '#888888', '#444444', 0));
-    }
-  } else {
-    statusEl.innerText = 'Srinagar 3D Live';
+  if (!data || !data.elements) {
+    statusEl.innerText = 'OSM busy — tap Load My Colony again';
+    return;
   }
 
-  map.getSource('entities').setData({ type: 'FeatureCollection', features: entities });
-  map.getSource('my-house').setData({ type: 'FeatureCollection', features: getHouseFeatures() });
-}
+  const nodes = {};
+  data.elements.forEach(el => { if (el.type === 'node') nodes[el.id] = el; });
 
-map.on('load', () => {
-  // Real 3D Blue Sky
-  try {
-    map.setSky({
-      'sky-color': '#52a3e8',
-      'horizon-color': '#d7eeff',
-      'fog-color': '#cbe6fa',
-      'sky-horizon-blend': 0.5,
-      'horizon-fog-blend': 0.7,
-      'fog-ground-blend': 0.5
-    });
-  } catch (e) {}
+  const roadMat = new THREE.MeshLambertMaterial({ color: 0x2c2f36 });
+  const laneMat = new THREE.MeshLambertMaterial({ color: 0x454952 });
+  const bldgColors = [0xd8cec0, 0xc7bba8, 0xb88b76, 0xd4d8dc, 0xc9c2b2];
+  const roofColors = [0x26593c, 0x7d2d2d, 0x2b4f70, 0x6f7a85];
 
-  map.addSource('my-house', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: 'my-house-3d',
-    type: 'fill-extrusion',
-    source: 'my-house',
-    paint: {
-      'fill-extrusion-color': ['get', 'color'],
-      'fill-extrusion-height': ['get', 'height'],
-      'fill-extrusion-base': ['get', 'base'],
-      'fill-extrusion-opacity': 0.96
-    }
-  });
+  let roadCount = 0, bldgCount = 0;
 
-  map.addSource('entities', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: 'entities-3d',
-    type: 'fill-extrusion',
-    source: 'entities',
-    paint: {
-      'fill-extrusion-color': ['get', 'color'],
-      'fill-extrusion-height': ['get', 'height'],
-      'fill-extrusion-base': ['get', 'base'],
-      'fill-extrusion-opacity': 1
-    }
-  });
+  data.elements.forEach(el => {
+    if (el.type !== 'way' || !el.nodes || el.nodes.length < 2) return;
+    const pts = el.nodes.map(id => nodes[id]).filter(Boolean).map(n => latLngToWorld(n.lat, n.lon));
+    if (pts.length < 2) return;
 
-  mapReady = true;
-  updateUI();
-  update3DObjects();
-});
-
-// 3. LIVE GPS (Your Real Colony + Anonymous Echo NPC)
-let firstGPS = true;
-function startGPS() {
-  if (!('geolocation' in navigator)) return;
-  navigator.geolocation.watchPosition((pos) => {
-    const lat = pos.coords.latitude;
-    const lng = pos.coords.longitude;
-    // Only snap if inside Srinagar bounds
-    if (lat > 33.98 && lat < 34.18 && lng > 74.70 && lng < 74.92) {
-      echo = { lng, lat };
-      if (firstGPS) {
-        firstGPS = false;
-        avatar = { lng, lat: lat + 28 * M_LAT }; // Spawn 28m away from your Echo
-        map.jumpTo({ center: [avatar.lng, avatar.lat], zoom: 19.2, pitch: 72 });
+    // Render Real Roads & Colony Lanes
+    if (el.tags && el.tags.highway) {
+      const hw = el.tags.highway;
+      const width = (hw === 'primary' || hw === 'secondary') ? 7.5 : (hw === 'tertiary' ? 5.5 : (hw === 'footway' || hw === 'path' ? 2.0 : 3.8));
+      const mat = width >= 5 ? roadMat : laneMat;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1].x - pts[i].x;
+        const dz = pts[i + 1].z - pts[i].z;
+        const len = Math.hypot(dx, dz);
+        if (len < 0.2) continue;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, len + width * 0.35), mat);
+        seg.position.set((pts[i].x + pts[i + 1].x) / 2, 0.04, (pts[i].z + pts[i + 1].z) / 2);
+        seg.rotation.y = Math.atan2(dx, dz);
+        seg.receiveShadow = true;
+        osmGroup.add(seg);
       }
-      update3DObjects();
+      roadCount++;
     }
-  }, () => {
-    statusEl.innerText = 'Allow GPS for your colony';
-  }, { enableHighAccuracy: true });
+
+    // Render Real Colony Buildings (3D Extruded Footprints)
+    if (el.tags && el.tags.building && pts.length >= 3) {
+      const shape = new THREE.Shape();
+      shape.moveTo(pts[0].x, -pts[0].z);
+      for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i].x, -pts[i].z);
+      shape.closePath();
+
+      const levels = Number(el.tags['building:levels']) || (1 + (el.id % 3));
+      const height = levels * 3.1;
+      const geom = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+      const wallCol = bldgColors[el.id % bldgColors.length];
+      const roofCol = roofColors[el.id % roofColors.length];
+      const bMesh = new THREE.Mesh(geom, [
+        new THREE.MeshLambertMaterial({ color: roofCol }), // Roof cap
+        new THREE.MeshLambertMaterial({ color: wallCol })  // Walls
+      ]);
+      bMesh.rotation.x = -Math.PI / 2;
+      bMesh.castShadow = true;
+      bMesh.receiveShadow = true;
+      osmGroup.add(bMesh);
+      bldgCount++;
+    }
+  });
+
+  statusEl.innerText = `Live OSM: ${roadCount} lanes, ${bldgCount} houses`;
 }
-startGPS();
 
-document.getElementById('gpsBtn').onclick = () => {
-  firstGPS = true;
-  startGPS();
-};
+// 3. GTA-STYLE ARTICULATED 3D CHARACTER BUILDER
+function createGTACharacter(opts) {
+  const root = new THREE.Group();
+  const skinMat = new THREE.MeshLambertMaterial({ color: opts.skin || 0xd9a06c });
+  const jacketMat = new THREE.MeshLambertMaterial({ color: opts.jacket || 0x1b263b });
+  const shirtMat = new THREE.MeshLambertMaterial({ color: opts.shirt || 0xffffff });
+  const pantsMat = new THREE.MeshLambertMaterial({ color: opts.pants || 0x222831 });
+  const shoeMat = new THREE.MeshLambertMaterial({ color: opts.shoes || 0xf1f1f1 });
+  const hairMat = new THREE.MeshLambertMaterial({ color: 0x181412 });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
 
-// 4. HOUSE UI & CUSTOMIZER
-const buildBtn = document.getElementById('buildBtn');
-const customBtn = document.getElementById('customBtn');
-const gateBtn = document.getElementById('gateBtn');
-const customizer = document.getElementById('customizer');
+  // Pelvis / Hips
+  const hips = new THREE.Group();
+  hips.position.y = 0.92;
+  root.add(hips);
 
-function updateUI() {
-  if (!myHouse) {
-    buildBtn.style.display = 'block';
-    customBtn.style.display = 'none';
-    gateBtn.style.display = 'none';
-  } else {
-    buildBtn.style.display = 'none';
-    customBtn.style.display = 'block';
-    gateBtn.style.display = 'block';
-    gateBtn.innerText = myHouse.gateOpen ? '🟢 Gate: OPEN' : '🔴 Gate: CLOSED';
-    gateBtn.className = myHouse.gateOpen ? 'btn btn-green' : 'btn btn-red';
+  const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.18, 0.18, 10), pantsMat);
+  hips.add(pelvisMesh);
+
+  // Torso (Jacket + Inner Tee)
+  const torso = new THREE.Group();
+  torso.position.y = 0.1;
+  hips.add(torso);
+
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.56, 10), jacketMat);
+  chest.position.y = 0.28; chest.scale.set(1, 1, 0.72); chest.castShadow = true;
+  torso.add(chest);
+
+  const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.28), shirtMat);
+  innerShirt.position.set(0, 0.27, 0.05);
+  torso.add(innerShirt);
+
+  // Neck + Rounded Head + Hair + Sunglasses
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 8), skinMat);
+  neck.position.y = 0.6;
+  torso.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
+  head.position.y = 0.76; head.scale.set(0.92, 1.05, 0.96); head.castShadow = true;
+  torso.add(head);
+
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.set(0, 0.79, -0.02);
+  torso.add(hair);
+
+  if (opts.shades) {
+    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.08), glassMat);
+    shades.position.set(0, 0.77, 0.12);
+    torso.add(shades);
   }
+
+  // Helper for Articulated Limbs (Shoulder->Elbow, Hip->Knee)
+  function makeArm(side) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.29, 0.5, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.3, 8), jacketMat);
+    upper.position.y = -0.15; upper.castShadow = true;
+    shoulder.add(upper);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.3;
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.28, 8), jacketMat);
+    lower.position.y = -0.14; lower.castShadow = true;
+    elbow.add(lower);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), skinMat);
+    hand.position.y = -0.3;
+    elbow.add(hand);
+
+    shoulder.add(elbow);
+    torso.add(shoulder);
+    return { shoulder, elbow };
+  }
+
+  function makeLeg(side) {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.12, -0.06, 0);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.42, 8), pantsMat);
+    thigh.position.y = -0.21; thigh.castShadow = true;
+    hip.add(thigh);
+
+    const knee = new THREE.Group();
+    knee.position.y = -0.42;
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.055, 0.4, 8), pantsMat);
+    shin.position.y = -0.2; shin.castShadow = true;
+    knee.add(shin);
+
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.24), shoeMat);
+    shoe.position.set(0, -0.41, 0.05); shoe.castShadow = true;
+    knee.add(shoe);
+
+    hip.add(knee);
+    hips.add(hip);
+    return { hip, knee };
+  }
+
+  const armL = makeArm(-1), armR = makeArm(1);
+  const legL = makeLeg(-1), legR = makeLeg(1);
+
+  root.userData = { hips, torso, armL, armR, legL, legR };
+  return root;
 }
 
-buildBtn.onclick = () => {
-  myHouse = { lng: avatar.lng, lat: avatar.lat + 10 * M_LAT, floors: 2, wall: '#e8dcc8', roof: '#1d5c3a', gateOpen: true };
-  saveHouse(); updateUI(); update3DObjects();
-};
+const player = createGTACharacter({ jacket: 0x1e3a5f, shirt: 0xf4f4f4, pants: 0x1c2026, shades: true });
+player.position.set(0, 0, 0);
+scene.add(player);
 
-document.getElementById('moveHouseBtn').onclick = () => {
-  if (!myHouse) return;
-  myHouse.lng = avatar.lng;
-  myHouse.lat = avatar.lat + 10 * M_LAT;
-  saveHouse(); update3DObjects();
-};
+// Anonymous Real-World Echo NPC (Subtle Gray Streetwear)
+const echoNPC = createGTACharacter({ jacket: 0x6c757d, shirt: 0xadb5bd, pants: 0x495057, shades: false });
+echoNPC.position.set(22, 0, 12);
+scene.add(echoNPC);
 
-gateBtn.onclick = () => {
-  if (!myHouse) return;
-  myHouse.gateOpen = !myHouse.gateOpen;
-  saveHouse(); updateUI(); update3DObjects();
-};
+// 4. CUSTOMIZABLE PLAYER KASHMIRI HOUSE (Placeable on Your Colony Plot)
+let houseCfg = { floors: 2, wall: '#e8dcc8', roof: '#1d5c3a', gateOpen: true, x: 12, z: -12 };
+try {
+  const saved = localStorage.getItem('kasheer_3d_house_v4');
+  if (saved) houseCfg = { ...houseCfg, ...JSON.parse(saved) };
+} catch (e) {}
+function saveCfg() {
+  try { localStorage.setItem('kasheer_3d_house_v4', JSON.stringify(houseCfg)); } catch (e) {}
+}
 
-customBtn.onclick = () => {
-  customizer.style.display = customizer.style.display === 'block' ? 'none' : 'block';
-};
-document.getElementById('closeCustomBtn').onclick = () => customizer.style.display = 'none';
+const houseGroup = new THREE.Group();
+scene.add(houseGroup);
+let gatePivot = null;
 
-document.querySelectorAll('#floorOpts .chip').forEach(btn => {
-  btn.onclick = () => {
-    if (!myHouse) return;
-    document.querySelectorAll('#floorOpts .chip').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    myHouse.floors = Number(btn.dataset.floors);
-    saveHouse(); update3DObjects();
+function buildHouse() {
+  while (houseGroup.children.length) houseGroup.remove(houseGroup.children[0]);
+  houseGroup.position.set(houseCfg.x, 0, houseCfg.z);
+
+  const wallMat = new THREE.MeshLambertMaterial({ color: houseCfg.wall });
+  const roofMat = new THREE.MeshLambertMaterial({ color: houseCfg.roof });
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0x5fa8d3 });
+  const compMat = new THREE.MeshLambertMaterial({ color: 0x99958e });
+
+  const addBox = (w, h, d, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    houseGroup.add(m);
   };
-});
-document.querySelectorAll('#wallOpts .swatch').forEach(s => {
-  s.onclick = () => { if (!myHouse) return; myHouse.wall = s.dataset.wall; saveHouse(); update3DObjects(); };
-});
-document.querySelectorAll('#roofOpts .swatch').forEach(s => {
-  s.onclick = () => { if (!myHouse) return; myHouse.roof = s.dataset.roof; saveHouse(); update3DObjects(); };
-});
 
-// 5. D-PAD WALKING (Relative to 3D Camera Direction)
+  // Yard + Compound Walls + Swinging Gate
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshLambertMaterial({ color: 0x7c7d76 }));
+  yard.rotation.x = -Math.PI / 2; yard.position.y = 0.06; yard.receiveShadow = true;
+  houseGroup.add(yard);
+
+  addBox(14, 1.7, 0.35, 0, 0.85, -7, compMat);
+  addBox(0.35, 1.7, 14, -7, 0.85, 0, compMat);
+  addBox(0.35, 1.7, 14, 7, 0.85, 0, compMat);
+  addBox(5.2, 1.7, 0.35, -4.4, 0.85, 7, compMat);
+  addBox(5.2, 1.7, 0.35, 4.4, 0.85, 7, compMat);
+
+  gatePivot = new THREE.Group();
+  gatePivot.position.set(-1.8, 0, 7);
+  const gateMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.65, 0.16), new THREE.MeshLambertMaterial({ color: 0x263238 }));
+  gateMesh.position.set(1.8, 0.85, 0);
+  gatePivot.add(gateMesh);
+  gatePivot.rotation.y = houseCfg.gateOpen ? -Math.PI * 0.55 : 0;
+  houseGroup.add(gatePivot);
+
+  // Hollow Ground Floor (Walkable) + Upper Floors + Tin Roof
+  const fH = 3.1;
+  addBox(8.6, fH, 0.3, 0, fH / 2, -5.2, wallMat);
+  addBox(0.3, fH, 6.8, -4.15, fH / 2, -1.8, wallMat);
+  addBox(0.3, fH, 6.8, 4.15, fH / 2, -1.8, wallMat);
+  addBox(3.1, fH, 0.3, -2.75, fH / 2, 1.6, wallMat);
+  addBox(3.1, fH, 0.3, 2.75, fH / 2, 1.6, wallMat);
+  addBox(2.4, 0.8, 0.3, 0, fH - 0.4, 1.6, wallMat);
+
+  for (let fl = 1; fl < houseCfg.floors; fl++) {
+    const yc = fl * fH + fH / 2;
+    addBox(8.6, fH, 6.8, 0, yc, -1.8, wallMat);
+    [-2.5, 0, 2.5].forEach(wx => {
+      addBox(1.2, 1.2, 0.4, wx, yc, 1.65, trimMat);
+      addBox(0.95, 0.95, 0.45, wx, yc, 1.68, glassMat);
+    });
+  }
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(6.8, 3.0, 4), roofMat);
+  roof.position.set(0, houseCfg.floors * fH + 1.5, -1.8);
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  houseGroup.add(roof);
+}
+buildHouse();
+
+// 5. CONTROLS (D-Pad, Sprint, Camera Orbit)
 const keys = { up: false, down: false, left: false, right: false };
+let isSprinting = false;
+
 document.querySelectorAll('.pad').forEach(btn => {
   const dir = btn.dataset.dir;
   const on = (e) => { e.preventDefault(); keys[dir] = true; };
@@ -368,37 +462,37 @@ document.querySelectorAll('.pad').forEach(btn => {
   btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off); btn.addEventListener('mouseleave', off);
 });
 
-function loop() {
-  const forward = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-  const strafe = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+const sprintBtn = document.getElementById('sprintBtn');
+sprintBtn.onclick = () => {
+  isSprinting = !isSprinting;
+  sprintBtn.classList.toggle('active', isSprinting);
+};
 
-  if (forward !== 0 || strafe !== 0) {
-    const speedM = 0.28; // Meters per frame
-    const rad = map.getBearing() * Math.PI / 180;
-    const dxM = (Math.sin(rad) * forward + Math.cos(rad) * strafe) * speedM;
-    const dyM = (Math.cos(rad) * forward - Math.sin(rad) * strafe) * speedM;
+let camAngle = 0, dragging = false, lastX = 0;
+renderer.domElement.addEventListener('touchstart', e => { dragging = true; lastX = e.touches[0].clientX; });
+renderer.domElement.addEventListener('touchmove', e => {
+  if (!dragging) return;
+  camAngle -= (e.touches[0].clientX - lastX) * 0.008;
+  lastX = e.touches[0].clientX;
+});
+renderer.domElement.addEventListener('touchend', () => dragging = false);
+renderer.domElement.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; });
+renderer.domElement.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  camAngle -= (e.clientX - lastX) * 0.006;
+  lastX = e.clientX;
+});
+renderer.domElement.addEventListener('mouseup', () => dragging = false);
 
-    const nextLng = avatar.lng + dxM * M_LNG;
-    const nextLat = avatar.lat + dyM * M_LAT;
+// 6. UI BUTTONS
+document.getElementById('gpsBtn').onclick = () => {
+  if (!('geolocation' in navigator)) return alert('GPS not supported');
+  statusEl.innerText = 'Getting your GPS...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    player.position.set(0, 0, 0);
+    loadColonyOSM(pos.coords.latitude, pos.coords.longitude);
+  }, () => { statusEl.innerText = 'Allow GPS to load your colony'; }, { enableHighAccuracy: true });
+};
 
-    // Gate Lock Collision if Gate is Closed
-    let blocked = false;
-    if (myHouse && !myHouse.gateOpen) {
-      const rx = (nextLng - myHouse.lng) / M_LNG;
-      const ry = (nextLat - myHouse.lat) / M_LAT;
-      if (Math.abs(rx) < 1.8 && Math.abs(ry + 6) < 0.7) blocked = true;
-    }
-
-    if (!blocked) {
-      avatar.lng = nextLng;
-      avatar.lat = nextLat;
-      map.jumpTo({ center: [avatar.lng, avatar.lat] });
-      update3DObjects();
-    }
-  }
-  requestAnimationFrame(loop);
-}
-loop();
-</script>
-</body>
-</html>
+document.getElementById('placeHouseBtn').onclick = () => {
+  houseCfg.x = play
