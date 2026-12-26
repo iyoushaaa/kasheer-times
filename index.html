@@ -498,4 +498,120 @@ document.getElementById('gpsBtn').onclick = () => {
   if (!('geolocation' in navigator)) return alert('GPS not supported');
   statusEl.innerText = 'Getting your GPS...';
   navigator.geolocation.getCurrentPosition(pos => {
-    play
+    player.position.set(0, 0, 0);
+    loadColonyOSM(pos.coords.latitude, pos.coords.longitude);
+  }, () => { statusEl.innerText = 'Allow GPS to load your colony'; }, { enableHighAccuracy: true });
+};
+
+document.getElementById('placeHouseBtn').onclick = () => {
+  houseCfg.x = player.position.x;
+  houseCfg.z = player.position.z - 10;
+  saveCfg(); buildHouse();
+};
+
+const gateBtn = document.getElementById('gateBtn');
+function updateGateUI() {
+  gateBtn.innerText = houseCfg.gateOpen ? '🟢 Gate: OPEN' : '🔴 Gate: CLOSED';
+  gateBtn.className = houseCfg.gateOpen ? 'btn btn-green' : 'btn btn-red';
+}
+updateGateUI();
+gateBtn.onclick = () => { houseCfg.gateOpen = !houseCfg.gateOpen; saveCfg(); updateGateUI(); };
+
+const customizer = document.getElementById('customizer');
+document.getElementById('openCustomBtn').onclick = () => {
+  customizer.style.display = customizer.style.display === 'block' ? 'none' : 'block';
+};
+document.getElementById('closeCustomBtn').onclick = () => customizer.style.display = 'none';
+
+document.querySelectorAll('#floorOpts .chip').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#floorOpts .chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    houseCfg.floors = Number(btn.dataset.floors); saveCfg(); buildHouse();
+  };
+});
+document.querySelectorAll('#wallOpts .swatch').forEach(s => {
+  s.onclick = () => { houseCfg.wall = s.dataset.wall; saveCfg(); buildHouse(); };
+});
+document.querySelectorAll('#roofOpts .swatch').forEach(s => {
+  s.onclick = () => { houseCfg.roof = s.dataset.roof; saveCfg(); buildHouse(); };
+});
+
+loadColonyOSM(originLat, originLng);
+
+// 7. MAIN LOOP
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  if (mixer) mixer.update(dt);
+
+  if (gatePivot) {
+    const targetRot = houseCfg.gateOpen ? -Math.PI * 0.55 : 0;
+    gatePivot.rotation.y += (targetRot - gatePivot.rotation.y) * 0.12;
+  }
+
+  let forward = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+  let strafe = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const moving = forward !== 0 || strafe !== 0;
+
+  if (moving) {
+    const speed = isSprinting ? 0.24 : 0.11;
+    const moveX = (-Math.sin(camYaw) * forward + Math.cos(camYaw) * strafe) * speed;
+    const moveZ = (-Math.cos(camYaw) * forward - Math.sin(camYaw) * strafe) * speed;
+
+    const nextX = player.position.x + moveX;
+    const nextZ = player.position.z + moveZ;
+
+    const relX = nextX - houseCfg.x;
+    const relZ = nextZ - (houseCfg.z + 7);
+    const blocked = !houseCfg.gateOpen && Math.abs(relX) < 2.0 && Math.abs(relZ) < 0.7;
+
+    if (!blocked) {
+      player.position.x = nextX;
+      player.position.z = nextZ;
+    }
+
+    // Smoothly turn character toward movement direction
+    const targetYaw = Math.atan2(moveX, moveZ);
+    let diff = targetYaw - player.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.rotation.y += diff * 0.18;
+
+    if (usingGLB) switchAction(isSprinting ? 'run' : 'walk');
+  } else {
+    if (usingGLB) switchAction('idle');
+  }
+
+  // Anonymous Echo NPC + 15m Vanish Rule
+  echoNPC.position.x = Math.sin(now * 0.0003) * 26;
+  echoNPC.visible = player.position.distanceTo(echoNPC.position) >= 15;
+
+  // GTA Third-Person Street-Level Orbit Camera (Restricted Zoom & Pitch)
+  const activeDist = Math.min(MAX_DIST, isSprinting ? camDist + 0.5 : camDist);
+  const horizDist = activeDist * Math.cos(camPitch);
+  const vertOffset = 1.45 + activeDist * Math.sin(camPitch);
+
+  const desiredCam = new THREE.Vector3(
+    player.position.x + Math.sin(camYaw) * horizDist,
+    player.position.y + vertOffset,
+    player.position.z + Math.cos(camYaw) * horizDist
+  );
+  camera.position.lerp(desiredCam, 0.16);
+  camera.lookAt(player.position.x, player.position.y + 1.4, player.position.z);
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
