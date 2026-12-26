@@ -9,20 +9,82 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   body, html { width: 100%; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; }
   #map { width: 100vw; height: 100vh; z-index: 1; }
+
+  /* Top HUD */
   #hud {
     position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
-    background: rgba(0, 0, 0, 0.78); color: #fff; padding: 10px 14px;
+    background: rgba(0, 0, 0, 0.82); color: #fff; padding: 10px 14px;
     border-radius: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;
   }
+
+  /* Bottom-Right Action Buttons */
+  #actions {
+    position: fixed; bottom: 24px; right: 16px; z-index: 1000;
+    display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+  }
+  .btn {
+    background: rgba(0, 0, 0, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.35);
+    padding: 11px 15px; border-radius: 10px; font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-green { border-color: #2ecc71; color: #2ecc71; }
+  .btn-red { border-color: #ff4d4d; color: #ff4d4d; }
+  .btn-blue { background: #007bff; border-color: #007bff; color: #fff; }
+
+  /* D-Pad Controls */
   #controls {
-    position: fixed; bottom: 24px; left: 24px; z-index: 1000;
-    display: grid; grid-template-columns: 54px 54px 54px; grid-template-rows: 54px 54px 54px; gap: 6px;
+    position: fixed; bottom: 24px; left: 16px; z-index: 1000;
+    display: grid; grid-template-columns: 52px 52px 52px; grid-template-rows: 52px 52px 52px; gap: 6px;
   }
   .pad {
     background: rgba(0, 0, 0, 0.65); color: #fff; border: 1px solid rgba(255,255,255,0.4);
     border-radius: 12px; font-size: 20px; display: flex; align-items: center; justify-content: center;
   }
   .pad:active { background: rgba(255,255,255,0.35); }
+
+  /* Custom House Marker on Map */
+  .house-pin {
+    display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%);
+  }
+  .house-icon {
+    width: 36px; height: 36px; border-radius: 50%; background: #1e1e1e;
+    display: flex; align-items: center; justify-content: center; font-size: 20px;
+    border: 3px solid #2ecc71; box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  .house-icon.closed { border-color: #ff4d4d; }
+  .house-label {
+    background: rgba(0,0,0,0.8); color: #fff; font-size: 11px; font-weight: bold;
+    padding: 2px 6px; border-radius: 4px; margin-top: 3px; white-space: nowrap;
+  }
+
+  /* House Interior Screen */
+  #interior {
+    display: none; position: fixed; inset: 0; z-index: 2000;
+    background: #1a1612; color: #fff; flex-direction: column;
+  }
+  #interior-header {
+    padding: 14px 16px; background: #111; display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #333;
+  }
+  #room-floor {
+    flex: 1; position: relative; margin: 16px; border-radius: 14px;
+    background: repeating-linear-gradient(45deg, #2b221a, #2b221a 20px, #33281f 20px, #33281f 40px);
+    border: 4px solid #5c432d; overflow: hidden;
+  }
+  .placed-item {
+    position: absolute; transform: translate(-50%, -50%); font-size: 32px;
+    display: flex; flex-direction: column; align-items: center; pointer-events: none;
+  }
+  .placed-item span { font-size: 10px; background: rgba(0,0,0,0.65); padding: 1px 5px; border-radius: 4px; }
+  #furniture-bar {
+    padding: 12px; background: #111; display: flex; gap: 8px; overflow-x: auto;
+    border-top: 1px solid #333; align-items: center;
+  }
+  .item-btn {
+    background: #222; color: #fff; border: 2px solid #444; padding: 8px 12px;
+    border-radius: 8px; font-size: 13px; white-space: nowrap;
+  }
+  .item-btn.active { border-color: #2ecc71; background: #1e3528; }
 </style>
 </head>
 <body>
@@ -40,12 +102,42 @@
   <div></div><div class="pad" data-dir="down">▼</div><div></div>
 </div>
 
+<div id="actions">
+  <button class="btn btn-blue" id="buildBtn">🏠 Build My House</button>
+  <button class="btn" id="gateBtn" style="display:none;"></button>
+  <button class="btn btn-blue" id="enterBtn" style="display:none;">🚪 Enter House</button>
+  <button class="btn" id="resetBtn" style="display:none; font-size:11px; opacity:0.8;">🗑️ Demolish</button>
+</div>
+
+<!-- House Interior View -->
+<div id="interior">
+  <div id="interior-header">
+    <div>
+      <b id="roomTitle">My House</b>
+      <div id="roomGateText" style="font-size:11px; color:#2ecc71;">Gate: OPEN</div>
+    </div>
+    <button class="btn btn-red" id="exitRoomBtn">Exit to Srinagar</button>
+  </div>
+  <div style="text-align:center; font-size:12px; color:#aaa; padding-top:8px;">
+    Select an item below, then tap anywhere on the floor to place it
+  </div>
+  <div id="room-floor"></div>
+  <div id="furniture-bar">
+    <button class="item-btn active" data-icon="🏪" data-label="Shop Counter">🏪 Shop</button>
+    <button class="item-btn" data-icon="🫖" data-label="Samovar">🫖 Samovar</button>
+    <button class="item-btn" data-icon="🧶" data-label="Qaleen">🧶 Qaleen</button>
+    <button class="item-btn" data-icon="🛋️" data-label="Sofa">🛋️ Sofa</button>
+    <button class="item-btn" data-icon="🪴" data-label="Chinar Pot">🪴 Plant</button>
+    <button class="item-btn" id="clearRoomBtn" style="border-color:#ff4d4d; color:#ff4d4d;">Clear All</button>
+  </div>
+</div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // 1. Lock map strictly to Srinagar
 const srinagarBounds = L.latLngBounds([33.98, 74.70], [34.18, 74.92]);
 const map = L.map('map', {
-  center: [34.0837, 74.7973], // Lal Chowk / Central Srinagar
+  center: [34.0837, 74.7973],
   zoom: 16,
   minZoom: 12,
   maxZoom: 19,
@@ -53,19 +145,17 @@ const map = L.map('map', {
   maxBoundsViscosity: 1.0
 });
 
-// Load OpenStreetMap tiles
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
   attribution: '© OpenStreetMap'
 }).addTo(map);
 
-// 2. Playable Avatar (Blue)
+// 2. Playable Avatar (Blue) & Real-World Echo (Gray)
 let avatarPos = L.latLng(34.0837, 74.7973);
 const avatarMarker = L.circleMarker(avatarPos, {
   radius: 9, color: '#ffffff', weight: 2, fillColor: '#007bff', fillOpacity: 1
 }).addTo(map);
 
-// 3. Anonymous Real-World GPS Echo (Gray NPC)
 let echoPos = null;
 const echoMarker = L.circleMarker([34.0837, 74.7973], {
   radius: 8, color: '#ffffff', weight: 2, fillColor: '#888888', fillOpacity: 0.9
@@ -73,20 +163,18 @@ const echoMarker = L.circleMarker([34.0837, 74.7973], {
 
 const statusEl = document.getElementById('status');
 
-// Check the 15-meter vanish rule
 function checkProximity() {
   if (!echoPos) return;
   const dist = Math.round(map.distance(avatarPos, echoPos));
   if (dist < 15) {
-    echoMarker.setStyle({ opacity: 0, fillOpacity: 0 }); // Vanish!
+    echoMarker.setStyle({ opacity: 0, fillOpacity: 0 });
     statusEl.innerText = `Echo hidden (${dist}m)`;
   } else {
-    echoMarker.setStyle({ opacity: 1, fillOpacity: 0.9 }); // Visible
+    echoMarker.setStyle({ opacity: 1, fillOpacity: 0.9 });
     statusEl.innerText = `Echo: ${dist}m away`;
   }
 }
 
-// Track real-world GPS
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition((pos) => {
     const lat = pos.coords.latitude;
@@ -95,7 +183,6 @@ if ('geolocation' in navigator) {
 
     if (!map.hasLayer(echoMarker)) {
       echoMarker.setLatLng(echoPos).addTo(map);
-      // Spawn your playable avatar 40m away from your real location so you can see the Echo
       avatarPos = L.latLng(lat + 0.00035, lng);
       avatarMarker.setLatLng(avatarPos);
       map.setView(avatarPos, 18);
@@ -108,7 +195,146 @@ if ('geolocation' in navigator) {
   }, { enableHighAccuracy: true });
 }
 
-// 4. D-Pad controls for Playable Avatar
+// 3. HOUSE SYSTEM (1 House Per Player, Saved Locally)
+let myHouse = null;
+let houseMarker = null;
+
+const buildBtn = document.getElementById('buildBtn');
+const gateBtn = document.getElementById('gateBtn');
+const enterBtn = document.getElementById('enterBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+function saveHouse() {
+  try {
+    if (myHouse) localStorage.setItem('kasheer_my_house', JSON.stringify(myHouse));
+    else localStorage.removeItem('kasheer_my_house');
+  } catch (e) {}
+}
+
+function renderHouse() {
+  if (houseMarker) { map.removeLayer(houseMarker); houseMarker = null; }
+
+  if (!myHouse) {
+    buildBtn.style.display = 'block';
+    gateBtn.style.display = 'none';
+    enterBtn.style.display = 'none';
+    resetBtn.style.display = 'none';
+    return;
+  }
+
+  buildBtn.style.display = 'none';
+  gateBtn.style.display = 'block';
+  enterBtn.style.display = 'block';
+  resetBtn.style.display = 'block';
+
+  gateBtn.innerText = myHouse.gateOpen ? '🟢 Gate: OPEN' : '🔴 Gate: CLOSED';
+  gateBtn.className = myHouse.gateOpen ? 'btn btn-green' : 'btn btn-red';
+
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="house-pin">
+             <div class="house-icon ${myHouse.gateOpen ? '' : 'closed'}">🏠</div>
+             <div class="house-label">${myHouse.name}</div>
+           </div>`,
+    iconSize: [0, 0]
+  });
+
+  houseMarker = L.marker([myHouse.lat, myHouse.lng], { icon }).addTo(map);
+  houseMarker.on('click', openInterior);
+}
+
+// Load saved house on startup
+try {
+  const saved = localStorage.getItem('kasheer_my_house');
+  if (saved) { myHouse = JSON.parse(saved); renderHouse(); }
+} catch (e) {}
+
+buildBtn.onclick = () => {
+  const name = prompt('Name your house or shop:', 'My Kashmir House');
+  if (!name) return;
+  myHouse = {
+    name: name.trim().slice(0, 22),
+    lat: avatarPos.lat,
+    lng: avatarPos.lng,
+    gateOpen: true,
+    items: []
+  };
+  saveHouse();
+  renderHouse();
+};
+
+gateBtn.onclick = () => {
+  if (!myHouse) return;
+  myHouse.gateOpen = !myHouse.gateOpen;
+  saveHouse();
+  renderHouse();
+};
+
+resetBtn.onclick = () => {
+  if (confirm('Demolish your house so you can build in a new spot?')) {
+    myHouse = null;
+    saveHouse();
+    renderHouse();
+  }
+};
+
+// 4. HOUSE INTERIOR BUILDER
+const interiorEl = document.getElementById('interior');
+const roomFloor = document.getElementById('room-floor');
+let selectedItem = { icon: '🏪', label: 'Shop Counter' };
+
+function renderInteriorItems() {
+  roomFloor.innerHTML = '';
+  if (!myHouse || !myHouse.items) return;
+  myHouse.items.forEach(it => {
+    const div = document.createElement('div');
+    div.className = 'placed-item';
+    div.style.left = it.x + '%';
+    div.style.top = it.y + '%';
+    div.innerHTML = `${it.icon}<span>${it.label}</span>`;
+    roomFloor.appendChild(div);
+  });
+}
+
+function openInterior() {
+  if (!myHouse) return;
+  document.getElementById('roomTitle').innerText = myHouse.name;
+  const gateText = document.getElementById('roomGateText');
+  gateText.innerText = myHouse.gateOpen ? 'Gate: OPEN (Visitors can enter)' : 'Gate: CLOSED (Locked)';
+  gateText.style.color = myHouse.gateOpen ? '#2ecc71' : '#ff4d4d';
+  renderInteriorItems();
+  interiorEl.style.display = 'flex';
+}
+
+enterBtn.onclick = openInterior;
+document.getElementById('exitRoomBtn').onclick = () => interiorEl.style.display = 'none';
+
+document.querySelectorAll('.item-btn[data-icon]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedItem = { icon: btn.dataset.icon, label: btn.dataset.label };
+  };
+});
+
+roomFloor.addEventListener('click', (e) => {
+  if (!myHouse) return;
+  const rect = roomFloor.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  myHouse.items.push({ x, y, icon: selectedItem.icon, label: selectedItem.label });
+  saveHouse();
+  renderInteriorItems();
+});
+
+document.getElementById('clearRoomBtn').onclick = () => {
+  if (!myHouse) return;
+  myHouse.items = [];
+  saveHouse();
+  renderInteriorItems();
+};
+
+// 5. D-Pad Controls
 const keys = { up: false, down: false, left: false, right: false };
 document.querySelectorAll('.pad').forEach(btn => {
   const dir = btn.dataset.dir;
@@ -121,7 +347,7 @@ document.querySelectorAll('.pad').forEach(btn => {
   btn.addEventListener('mouseleave', end);
 });
 
-const step = 0.00004; // Walking speed
+const step = 0.00004;
 function gameLoop() {
   let moved = false;
   if (keys.up) { avatarPos.lat += step; moved = true; }
