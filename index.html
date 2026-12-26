@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Kasheer Times 3D — Live Srinagar</title>
+<title>Kasheer Times 3D</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   body, html { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: sans-serif; touch-action: none; }
-  canvas { display: block; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
 
   #hud {
     position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
@@ -114,34 +114,35 @@
 <button id="sprintBtn">🏃 RUN</button>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const statusEl = document.getElementById('status');
 window.onerror = (msg, src, line) => { statusEl.innerText = 'ERR L' + line + ': ' + msg; };
 
-// 1. SCENE, SKY & LIGHTING
+// 1. SCENE, SKY & STREET-LEVEL FOG
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x9bd3f0, 75, 260);
+scene.fog = new THREE.Fog(0x9bd3f0, 45, 135);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 280);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xdff4ff, 0x3b5c36, 0.9));
-const sun = new THREE.DirectionalLight(0xfff5e0, 0.85);
-sun.position.set(60, 100, 40);
+scene.add(new THREE.HemisphereLight(0xdff4ff, 0x3b5c36, 0.95));
+const sun = new THREE.DirectionalLight(0xfff5e0, 0.9);
+sun.position.set(50, 90, 35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -80; sun.shadow.camera.right = 80;
-sun.shadow.camera.top = 80; sun.shadow.camera.bottom = -80;
+sun.shadow.camera.left = -60; sun.shadow.camera.right = 60;
+sun.shadow.camera.top = 60; sun.shadow.camera.bottom = -60;
 scene.add(sun);
 
-// Base Ground + Zabarwan Mountain Ring
+// Ground + Distant Zabarwan Mountains
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(700, 700),
+  new THREE.PlaneGeometry(600, 600),
   new THREE.MeshLambertMaterial({ color: 0x527a44 })
 );
 ground.rotation.x = -Math.PI / 2;
@@ -150,9 +151,9 @@ scene.add(ground);
 
 for (let i = 0; i < 24; i++) {
   const angle = (i / 24) * Math.PI * 2;
-  const dist = 240 + (i % 3) * 20;
-  const h = 45 + (i % 4) * 16;
-  const r = 38 + (i % 3) * 10;
+  const dist = 210 + (i % 3) * 18;
+  const h = 42 + (i % 4) * 15;
+  const r = 34 + (i % 3) * 10;
   const mGroup = new THREE.Group();
   const base = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), new THREE.MeshLambertMaterial({ color: 0x4e6373 }));
   base.position.y = h / 2; mGroup.add(base);
@@ -162,11 +163,10 @@ for (let i = 0; i < 24; i++) {
   scene.add(mGroup);
 }
 
-// 2. LIVE 3D OPENSTREETMAP COLONY LOADER (ROADS + REAL BUILDINGS)
+// 2. LIVE 3D OPENSTREETMAP COLONY LOADER
 const osmGroup = new THREE.Group();
 scene.add(osmGroup);
 
-// Default center: Lal Bazar / Wontabowan, Srinagar
 let originLat = 34.1305;
 let originLng = 74.8125;
 
@@ -180,10 +180,9 @@ async function loadColonyOSM(lat, lng) {
   originLat = lat;
   originLng = lng;
   statusEl.innerText = 'Loading real 3D streets...';
-
   while (osmGroup.children.length) osmGroup.remove(osmGroup.children[0]);
 
-  const query = `[out:json][timeout:18];(way["highway"](around:220,${lat},${lng});way["building"](around:200,${lat},${lng}););out body;>;out skel qt;`;
+  const query = `[out:json][timeout:18];(way["highway"](around:200,${lat},${lng});way["building"](around:180,${lat},${lng}););out body;>;out skel qt;`;
   const urls = [
     'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query),
     'https://overpass.kumi.systems/api/interpreter?data=' + encodeURIComponent(query)
@@ -217,7 +216,6 @@ async function loadColonyOSM(lat, lng) {
     const pts = el.nodes.map(id => nodes[id]).filter(Boolean).map(n => latLngToWorld(n.lat, n.lon));
     if (pts.length < 2) return;
 
-    // Render Real Roads & Colony Lanes
     if (el.tags && el.tags.highway) {
       const hw = el.tags.highway;
       const width = (hw === 'primary' || hw === 'secondary') ? 7.5 : (hw === 'tertiary' ? 5.5 : (hw === 'footway' || hw === 'path' ? 2.0 : 3.8));
@@ -236,7 +234,6 @@ async function loadColonyOSM(lat, lng) {
       roadCount++;
     }
 
-    // Render Real Colony Buildings (3D Extruded Footprints)
     if (el.tags && el.tags.building && pts.length >= 3) {
       const shape = new THREE.Shape();
       shape.moveTo(pts[0].x, -pts[0].z);
@@ -246,15 +243,12 @@ async function loadColonyOSM(lat, lng) {
       const levels = Number(el.tags['building:levels']) || (1 + (el.id % 3));
       const height = levels * 3.1;
       const geom = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
-      const wallCol = bldgColors[el.id % bldgColors.length];
-      const roofCol = roofColors[el.id % roofColors.length];
       const bMesh = new THREE.Mesh(geom, [
-        new THREE.MeshLambertMaterial({ color: roofCol }), // Roof cap
-        new THREE.MeshLambertMaterial({ color: wallCol })  // Walls
+        new THREE.MeshLambertMaterial({ color: roofColors[el.id % roofColors.length] }),
+        new THREE.MeshLambertMaterial({ color: bldgColors[el.id % bldgColors.length] })
       ]);
       bMesh.rotation.x = -Math.PI / 2;
-      bMesh.castShadow = true;
-      bMesh.receiveShadow = true;
+      bMesh.castShadow = true; bMesh.receiveShadow = true;
       osmGroup.add(bMesh);
       bldgCount++;
     }
@@ -263,119 +257,87 @@ async function loadColonyOSM(lat, lng) {
   statusEl.innerText = `Live OSM: ${roadCount} lanes, ${bldgCount} houses`;
 }
 
-// 3. GTA-STYLE ARTICULATED 3D CHARACTER BUILDER
-function createGTACharacter(opts) {
-  const root = new THREE.Group();
-  const skinMat = new THREE.MeshLambertMaterial({ color: opts.skin || 0xd9a06c });
-  const jacketMat = new THREE.MeshLambertMaterial({ color: opts.jacket || 0x1b263b });
-  const shirtMat = new THREE.MeshLambertMaterial({ color: opts.shirt || 0xffffff });
-  const pantsMat = new THREE.MeshLambertMaterial({ color: opts.pants || 0x222831 });
-  const shoeMat = new THREE.MeshLambertMaterial({ color: opts.shoes || 0xf1f1f1 });
-  const hairMat = new THREE.MeshLambertMaterial({ color: 0x181412 });
-  const glassMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
-
-  // Pelvis / Hips
-  const hips = new THREE.Group();
-  hips.position.y = 0.92;
-  root.add(hips);
-
-  const pelvisMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.18, 0.18, 10), pantsMat);
-  hips.add(pelvisMesh);
-
-  // Torso (Jacket + Inner Tee)
-  const torso = new THREE.Group();
-  torso.position.y = 0.1;
-  hips.add(torso);
-
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.56, 10), jacketMat);
-  chest.position.y = 0.28; chest.scale.set(1, 1, 0.72); chest.castShadow = true;
-  torso.add(chest);
-
-  const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.28), shirtMat);
-  innerShirt.position.set(0, 0.27, 0.05);
-  torso.add(innerShirt);
-
-  // Neck + Rounded Head + Hair + Sunglasses
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 8), skinMat);
-  neck.position.y = 0.6;
-  torso.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), skinMat);
-  head.position.y = 0.76; head.scale.set(0.92, 1.05, 0.96); head.castShadow = true;
-  torso.add(head);
-
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.165, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
-  hair.position.set(0, 0.79, -0.02);
-  torso.add(hair);
-
-  if (opts.shades) {
-    const shades = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.08), glassMat);
-    shades.position.set(0, 0.77, 0.12);
-    torso.add(shades);
-  }
-
-  // Helper for Articulated Limbs (Shoulder->Elbow, Hip->Knee)
-  function makeArm(side) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.29, 0.5, 0);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.3, 8), jacketMat);
-    upper.position.y = -0.15; upper.castShadow = true;
-    shoulder.add(upper);
-
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.3;
-    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.28, 8), jacketMat);
-    lower.position.y = -0.14; lower.castShadow = true;
-    elbow.add(lower);
-
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), skinMat);
-    hand.position.y = -0.3;
-    elbow.add(hand);
-
-    shoulder.add(elbow);
-    torso.add(shoulder);
-    return { shoulder, elbow };
-  }
-
-  function makeLeg(side) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.12, -0.06, 0);
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.42, 8), pantsMat);
-    thigh.position.y = -0.21; thigh.castShadow = true;
-    hip.add(thigh);
-
-    const knee = new THREE.Group();
-    knee.position.y = -0.42;
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.055, 0.4, 8), pantsMat);
-    shin.position.y = -0.2; shin.castShadow = true;
-    knee.add(shin);
-
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.24), shoeMat);
-    shoe.position.set(0, -0.41, 0.05); shoe.castShadow = true;
-    knee.add(shoe);
-
-    hip.add(knee);
-    hips.add(hip);
-    return { hip, knee };
-  }
-
-  const armL = makeArm(-1), armR = makeArm(1);
-  const legL = makeLeg(-1), legR = makeLeg(1);
-
-  root.userData = { hips, torso, armL, armR, legL, legR };
-  return root;
-}
-
-const player = createGTACharacter({ jacket: 0x1e3a5f, shirt: 0xf4f4f4, pants: 0x1c2026, shades: true });
+// 3. REAL RIGGED .GLB CHARACTER LOADER (with procedural backup)
+const player = new THREE.Group();
 player.position.set(0, 0, 0);
 scene.add(player);
 
-// Anonymous Real-World Echo NPC (Subtle Gray Streetwear)
-const echoNPC = createGTACharacter({ jacket: 0x6c757d, shirt: 0xadb5bd, pants: 0x495057, shades: false });
+let mixer = null;
+let animActions = {};
+let activeAction = null;
+let usingGLB = false;
+
+// Backup procedural body (shown while .glb loads)
+function createBackupCharacter(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.9, 10), new THREE.MeshLambertMaterial({ color }));
+  body.position.y = 1.05; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshLambertMaterial({ color: 0xd9a06c }));
+  head.position.y = 1.68; head.castShadow = true; g.add(head);
+  return g;
+}
+const backupMesh = createBackupCharacter(0x1e3a5f);
+player.add(backupMesh);
+
+function switchAction(name) {
+  const next = animActions[name];
+  if (!next || next === activeAction) return;
+  if (activeAction) activeAction.fadeOut(0.18);
+  next.reset().fadeIn(0.18).play();
+  activeAction = next;
+}
+
+function loadPlayerGLB(url, rotate180, onFail) {
+  const loader = new THREE.GLTFLoader();
+  loader.load(url, (gltf) => {
+    const model = gltf.scene;
+    model.traverse(obj => {
+      if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+    });
+
+    // Normalize model height to 1.75m and place feet on ground
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    if (size.y > 0) {
+      const scale = 1.75 / size.y;
+      model.scale.setScalar(scale);
+      const box2 = new THREE.Box3().setFromObject(model);
+      model.position.y = -box2.min.y;
+    }
+    if (rotate180) model.rotation.y = Math.PI;
+
+    player.remove(backupMesh);
+    player.add(model);
+    usingGLB = true;
+
+    // Hook up Idle / Walk / Run animations
+    if (gltf.animations && gltf.animations.length > 0) {
+      mixer = new THREE.AnimationMixer(model);
+      gltf.animations.forEach(clip => {
+        const key = clip.name.toLowerCase();
+        if (key.includes('idle')) animActions.idle = mixer.clipAction(clip);
+        else if (key.includes('walk')) animActions.walk = mixer.clipAction(clip);
+        else if (key.includes('run') || key.includes('sprint')) animActions.run = mixer.clipAction(clip);
+      });
+      if (!animActions.idle) animActions.idle = mixer.clipAction(gltf.animations[0]);
+      if (!animActions.walk) animActions.walk = animActions.idle;
+      if (!animActions.run) animActions.run = animActions.walk;
+      switchAction('idle');
+    }
+  }, undefined, () => { if (onFail) onFail(); });
+}
+
+// First try your custom ./character.glb in GitHub, else load Three.js realistic rigged human
+loadPlayerGLB('./character.glb', false, () => {
+  loadPlayerGLB('https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/models/gltf/Soldier.glb', true);
+});
+
+// Anonymous Real-World Echo NPC (15m Vanish Rule)
+const echoNPC = createBackupCharacter(0x6c757d);
 echoNPC.position.set(22, 0, 12);
 scene.add(echoNPC);
 
-// 4. CUSTOMIZABLE PLAYER KASHMIRI HOUSE (Placeable on Your Colony Plot)
+// 4. CUSTOMIZABLE PLAYER KASHMIRI HOUSE
 let houseCfg = { floors: 2, wall: '#e8dcc8', roof: '#1d5c3a', gateOpen: true, x: 12, z: -12 };
 try {
   const saved = localStorage.getItem('kasheer_3d_house_v4');
@@ -405,7 +367,6 @@ function buildHouse() {
     houseGroup.add(m);
   };
 
-  // Yard + Compound Walls + Swinging Gate
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshLambertMaterial({ color: 0x7c7d76 }));
   yard.rotation.x = -Math.PI / 2; yard.position.y = 0.06; yard.receiveShadow = true;
   houseGroup.add(yard);
@@ -424,7 +385,6 @@ function buildHouse() {
   gatePivot.rotation.y = houseCfg.gateOpen ? -Math.PI * 0.55 : 0;
   houseGroup.add(gatePivot);
 
-  // Hollow Ground Floor (Walkable) + Upper Floors + Tin Roof
   const fH = 3.1;
   addBox(8.6, fH, 0.3, 0, fH / 2, -5.2, wallMat);
   addBox(0.3, fH, 6.8, -4.15, fH / 2, -1.8, wallMat);
@@ -450,16 +410,20 @@ function buildHouse() {
 }
 buildHouse();
 
-// 5. CONTROLS (D-Pad, Sprint, Camera Orbit)
+// 5. CONTROLS: D-PAD + SPRINT + MULTI-TOUCH GTA CAMERA (ZOOM-OUT RESTRICTED)
 const keys = { up: false, down: false, left: false, right: false };
 let isSprinting = false;
 
 document.querySelectorAll('.pad').forEach(btn => {
   const dir = btn.dataset.dir;
-  const on = (e) => { e.preventDefault(); keys[dir] = true; };
-  const off = (e) => { e.preventDefault(); keys[dir] = false; };
-  btn.addEventListener('touchstart', on); btn.addEventListener('touchend', off);
-  btn.addEventListener('mousedown', on); btn.addEventListener('mouseup', off); btn.addEventListener('mouseleave', off);
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); keys[dir] = true; };
+  const off = (e) => { e.preventDefault(); e.stopPropagation(); keys[dir] = false; };
+  btn.addEventListener('touchstart', on, { passive: false });
+  btn.addEventListener('touchend', off, { passive: false });
+  btn.addEventListener('touchcancel', off, { passive: false });
+  btn.addEventListener('mousedown', on);
+  btn.addEventListener('mouseup', off);
+  btn.addEventListener('mouseleave', off);
 });
 
 const sprintBtn = document.getElementById('sprintBtn');
@@ -468,31 +432,70 @@ sprintBtn.onclick = () => {
   sprintBtn.classList.toggle('active', isSprinting);
 };
 
-let camAngle = 0, dragging = false, lastX = 0;
-renderer.domElement.addEventListener('touchstart', e => { dragging = true; lastX = e.touches[0].clientX; });
-renderer.domElement.addEventListener('touchmove', e => {
-  if (!dragging) return;
-  camAngle -= (e.touches[0].clientX - lastX) * 0.008;
-  lastX = e.touches[0].clientX;
+// Camera State (Strictly Locked to Street Level)
+let camYaw = 0;            // Horizontal angle
+let camPitch = 0.24;       // Vertical angle (clamped 0.08 to 0.48 rad — no bird's-eye view)
+let camDist = 4.2;         // Locked strictly between 3.2m and 5.2m
+const MIN_PITCH = 0.08, MAX_PITCH = 0.48;
+const MIN_DIST = 3.2, MAX_DIST = 5.2;
+
+let camTouchId = null, lastX = 0, lastY = 0;
+let mouseDragging = false;
+
+renderer.domElement.addEventListener('touchstart', (e) => {
+  e.preventDefault(); // Blocks pinch-to-zoom
+  if (camTouchId === null && e.changedTouches.length > 0) {
+    const t = e.changedTouches[0];
+    camTouchId = t.identifier;
+    lastX = t.clientX;
+    lastY = t.clientY;
+  }
+}, { passive: false });
+
+renderer.domElement.addEventListener('touchmove', (e) => {
+  e.preventDefault(); // Blocks pinch-to-zoom & page scroll
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    const t = e.changedTouches[i];
+    if (t.identifier === camTouchId) {
+      const dx = t.clientX - lastX;
+      const dy = t.clientY - lastY;
+      lastX = t.clientX;
+      lastY = t.clientY;
+      camYaw -= dx * 0.007;
+      camPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, camPitch + dy * 0.005));
+      break;
+    }
+  }
+}, { passive: false });
+
+function endCamTouch(e) {
+  for (let i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === camTouchId) {
+      camTouchId = null;
+      break;
+    }
+  }
+}
+renderer.domElement.addEventListener('touchend', endCamTouch);
+renderer.domElement.addEventListener('touchcancel', endCamTouch);
+
+// Mouse drag + clamped wheel (cannot zoom out to see city)
+renderer.domElement.addEventListener('mousedown', (e) => { mouseDragging = true; lastX = e.clientX; lastY = e.clientY; });
+renderer.domElement.addEventListener('mousemove', (e) => {
+  if (!mouseDragging) return;
+  camYaw -= (e.clientX - lastX) * 0.006;
+  camPitch = Math.max(MIN_PITCH, Math.min(MAX_PITCH, camPitch + (e.clientY - lastY) * 0.004));
+  lastX = e.clientX; lastY = e.clientY;
 });
-renderer.domElement.addEventListener('touchend', () => dragging = false);
-renderer.domElement.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; });
-renderer.domElement.addEventListener('mousemove', e => {
-  if (!dragging) return;
-  camAngle -= (e.clientX - lastX) * 0.006;
-  lastX = e.clientX;
-});
-renderer.domElement.addEventListener('mouseup', () => dragging = false);
+renderer.domElement.addEventListener('mouseup', () => mouseDragging = false);
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camDist = Math.max(MIN_DIST, Math.min(MAX_DIST, camDist + e.deltaY * 0.003));
+}, { passive: false });
 
 // 6. UI BUTTONS
 document.getElementById('gpsBtn').onclick = () => {
   if (!('geolocation' in navigator)) return alert('GPS not supported');
   statusEl.innerText = 'Getting your GPS...';
   navigator.geolocation.getCurrentPosition(pos => {
-    player.position.set(0, 0, 0);
-    loadColonyOSM(pos.coords.latitude, pos.coords.longitude);
-  }, () => { statusEl.innerText = 'Allow GPS to load your colony'; }, { enableHighAccuracy: true });
-};
-
-document.getElementById('placeHouseBtn').onclick = () => {
-  houseCfg.x = play
+    play
