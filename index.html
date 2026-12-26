@@ -111,6 +111,13 @@
 
 <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
 <script>
+ window.onerror = function(msg, src, line) {
+  document.getElementById('status').innerText = 'ERR L' + line + ': ' + msg;
+};
+if (typeof THREE === 'undefined') {
+  document.getElementById('status').innerText = 'ERR: Three.js failed to load';
+}
+ 
 // 1. SCENE, SKY & LIGHTING
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87ceeb);
