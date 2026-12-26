@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kasheer Times</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #111; font-family: sans-serif; }
+  #map { width: 100vw; height: 100vh; z-index: 1; }
+  #hud {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
+    background: rgba(0, 0, 0, 0.78); color: #fff; padding: 10px 14px;
+    border-radius: 10px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;
+  }
+  #controls {
+    position: fixed; bottom: 24px; left: 24px; z-index: 1000;
+    display: grid; grid-template-columns: 54px 54px 54px; grid-template-rows: 54px 54px 54px; gap: 6px;
+  }
+  .pad {
+    background: rgba(0, 0, 0, 0.65); color: #fff; border: 1px solid rgba(255,255,255,0.4);
+    border-radius: 12px; font-size: 20px; display: flex; align-items: center; justify-content: center;
+  }
+  .pad:active { background: rgba(255,255,255,0.35); }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div><b>KASHEER TIMES</b></div>
+  <div id="status">Waiting for GPS...</div>
+</div>
+
+<div id="map"></div>
+
+<div id="controls">
+  <div></div><div class="pad" data-dir="up">▲</div><div></div>
+  <div class="pad" data-dir="left">◀</div><div></div><div class="pad" data-dir="right">▶</div>
+  <div></div><div class="pad" data-dir="down">▼</div><div></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// 1. Lock map strictly to Srinagar
+const srinagarBounds = L.latLngBounds([33.98, 74.70], [34.18, 74.92]);
+const map = L.map('map', {
+  center: [34.0837, 74.7973], // Lal Chowk / Central Srinagar
+  zoom: 16,
+  minZoom: 12,
+  maxZoom: 19,
+  maxBounds: srinagarBounds,
+  maxBoundsViscosity: 1.0
+});
+
+// Load OpenStreetMap tiles
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '© OpenStreetMap'
+}).addTo(map);
+
+// 2. Playable Avatar (Blue)
+let avatarPos = L.latLng(34.0837, 74.7973);
+const avatarMarker = L.circleMarker(avatarPos, {
+  radius: 9, color: '#ffffff', weight: 2, fillColor: '#007bff', fillOpacity: 1
+}).addTo(map);
+
+// 3. Anonymous Real-World GPS Echo (Gray NPC)
+let echoPos = null;
+const echoMarker = L.circleMarker([34.0837, 74.7973], {
+  radius: 8, color: '#ffffff', weight: 2, fillColor: '#888888', fillOpacity: 0.9
+});
+
+const statusEl = document.getElementById('status');
+
+// Check the 15-meter vanish rule
+function checkProximity() {
+  if (!echoPos) return;
+  const dist = Math.round(map.distance(avatarPos, echoPos));
+  if (dist < 15) {
+    echoMarker.setStyle({ opacity: 0, fillOpacity: 0 }); // Vanish!
+    statusEl.innerText = `Echo hidden (${dist}m)`;
+  } else {
+    echoMarker.setStyle({ opacity: 1, fillOpacity: 0.9 }); // Visible
+    statusEl.innerText = `Echo: ${dist}m away`;
+  }
+}
+
+// Track real-world GPS
+if ('geolocation' in navigator) {
+  navigator.geolocation.watchPosition((pos) => {
+    const lat = pos.coords.latitude;
+    const lng = pos.coords.longitude;
+    echoPos = L.latLng(lat, lng);
+
+    if (!map.hasLayer(echoMarker)) {
+      echoMarker.setLatLng(echoPos).addTo(map);
+      // Spawn your playable avatar 40m away from your real location so you can see the Echo
+      avatarPos = L.latLng(lat + 0.00035, lng);
+      avatarMarker.setLatLng(avatarPos);
+      map.setView(avatarPos, 18);
+    } else {
+      echoMarker.setLatLng(echoPos);
+    }
+    checkProximity();
+  }, () => {
+    statusEl.innerText = 'Allow GPS to see Echo';
+  }, { enableHighAccuracy: true });
+}
+
+// 4. D-Pad controls for Playable Avatar
+const keys = { up: false, down: false, left: false, right: false };
+document.querySelectorAll('.pad').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const start = (e) => { e.preventDefault(); keys[dir] = true; };
+  const end = (e) => { e.preventDefault(); keys[dir] = false; };
+  btn.addEventListener('touchstart', start);
+  btn.addEventListener('touchend', end);
+  btn.addEventListener('mousedown', start);
+  btn.addEventListener('mouseup', end);
+  btn.addEventListener('mouseleave', end);
+});
+
+const step = 0.00004; // Walking speed
+function gameLoop() {
+  let moved = false;
+  if (keys.up) { avatarPos.lat += step; moved = true; }
+  if (keys.down) { avatarPos.lat -= step; moved = true; }
+  if (keys.left) { avatarPos.lng -= step; moved = true; }
+  if (keys.right) { avatarPos.lng += step; moved = true; }
+
+  if (moved) {
+    avatarMarker.setLatLng(avatarPos);
+    map.panTo(avatarPos, { animate: false });
+    checkProximity();
+  }
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
+</body>
+</html>
